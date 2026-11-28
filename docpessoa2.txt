@@ -1,0 +1,82 @@
+PESSOA 2 - BUSCA POR FORCA BRUTA E DESEMPENHO
+
+
+1. IMPLEMENTACAO DA BUSCA
+
+Foi implementada a força bruta clássica, com comparação da esquerda para a direita. O
+algoritmo testa cada posição possível do texto e compara os bytes com o padrão até
+encontrar uma diferença ou completar o casamento. Depois, avança uma posição, inclusive
+quando encontra uma ocorrência.
+
+Isso permite encontrar sobreposições: no texto "aaaaa", o padrão "aaa" ocorre nas
+posições 0, 1 e 2. As posições são armazenadas em um vetor, começam em zero e são
+medidas em bytes. A busca diferencia maiúsculas e minúsculas; arquivo e padrão devem
+usar a mesma codificação.
+
+2. MEDICAO E EXTRAS
+
+A medição usa clock() e apresenta o tempo médio por busca em milissegundos. Após a
+calibração de aproximadamente 25 ms por lote, são medidos três lotes de buscas. Leitura,
+entrada, alocação, conferência e impressão ficam fora do cronômetro. O tempo do KMP
+inclui a construção da tabela de prefixos LPS.
+
+Extra 1: as comparações são contadas em execuções separadas das cronometradas. Conta-se
+apenas a comparação entre dois bytes. No KMP, o total inclui as comparações da busca e
+da construção da LPS.
+
+Extra 2: os resultados são exportados em CSV, com cenário, tamanhos, ocorrências,
+tempos, comparações e repetições. Os gráficos são gerados a partir desses dados e
+mostram duas curvas por painel: força bruta e KMP.
+
+3. TESTES E CONFERENCIA
+
+Foram utilizados textos de 10.000, 50.000, 100.000, 250.000, 500.000 e 1.000.000 bytes e
+padrões de 8, 32 e 128 bytes em cada cenário:
+
+- Aleatório: letras de a a z, com semente 2026 e três inserções do padrão.
+- Repetitivo: texto e padrão com letras "a" e uma letra "b" no final. Esse caso provoca
+  comparações longas na força bruta.
+- Sobrepostas: texto e padrão apenas com letras "a", produzindo n - m + 1 ocorrências.
+
+As combinações totalizam 54 casos de desempenho. Antes da medição, são conferidas as
+posições encontradas pelos dois algoritmos. A validação adicional passou por 18.075
+casos de corretude e duas verificações de contagem calculadas manualmente.
+
+4. RESULTADOS PRINCIPAIS
+
+Resultados para texto de 1.000.000 bytes e padrão de 128 bytes. Medição realizada em
+28/11/2026, no Windows 11 de 64 bits, com Intel Core i5-10500H e GCC 16.2.0, usando
+otimização -O2.
+
+Cenario        Forca bruta (ms)       KMP (ms)
+-------------  ----------------  -------------
+Aleatório                 1,812          1,156
+Repetitivo               56,000          1,792
+Sobrepostas              47,000          1,250
+
+Nesta execução, o KMP foi mais rápido nos 54 casos. Na tabela, a vantagem foi de
+aproximadamente 31 vezes no repetitivo e 38 vezes no caso com sobreposições. Nesses dois
+casos, a força bruta realizou 127.983.744 comparações por busca. O KMP realizou,
+respectivamente, 2.000.125 e 1.000.127 comparações, incluindo a LPS.
+
+5. COMPLEXIDADE E INTERPRETACAO
+
+A força bruta realiza até (n - m + 1) * m comparações, com custo O(n*m) no pior caso. O
+KMP usa O(m) para construir a LPS e O(n) para buscar, totalizando O(n+m). Nos casos
+repetitivos, ele reutiliza informações dos prefixos e evita refazer comparações.
+
+Com m fixo, as curvas dos dois algoritmos podem crescer aproximadamente de forma linear
+em n. Uma curva mais alta não demonstra, sozinha, crescimento quadrático. Os tempos
+dependem da entrada, da implementação e do computador.
+
+A memória auxiliar é O(1) na força bruta e O(m) no KMP, além da saída. Neste programa,
+os vetores de posições são reservados com capacidade n e ocupam O(n).
+
+6. INTEGRACAO COM O RELATORIO
+
+Inclua resultados.csv e os três gráficos PNG. Cada gráfico representa um cenário, com
+painéis para padrões de 8, 32 e 128 bytes. As escalas verticais variam entre os painéis.
+
+O KMP usado nas medições é o de kmp_referencia.c. Se o grupo integrar outra
+implementação da Pessoa 1, será necessário repetir os testes e atualizar o CSV, os
+gráficos e os valores apresentados no relatório.
