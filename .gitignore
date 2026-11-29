@@ -1,0 +1,17 @@
+# Artefatos gerados localmente
+/tp3
+/tp3.exe
+/teste_pessoa1
+/teste_pessoa1.exe
+*.o
+*.obj
+/docs/*.aux
+/docs/*.log
+/docs/*.out
+/docs/*.toc
+/docs/*.fls
+/docs/*.fdb_latexmk
+/docs/*.synctex.gz
+/docs/relatorio.pdf
+/resultados_windows_pessoa1.csv
+/resultados_linux_novo.csv

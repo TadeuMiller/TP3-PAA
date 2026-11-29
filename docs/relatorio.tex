@@ -1,0 +1,141 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx,booktabs,amsmath,array}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{graficos/}{../graficos/}}
+\setlength{\parindent}{1.1em}
+\setlength{\parskip}{2pt}
+\begin{document}
+\begin{center}
+{\large Universidade Federal de Viçosa -- Campus Florestal}\\
+Ciência da Computação -- Projeto e Análise de Algoritmos\\[12pt]
+{\LARGE\bfseries Trabalho Prático 3}\\[4pt]
+{\large Casamento exato de padrões e cifra de deslocamento}\\[12pt]
+Professor: Daniel Mendes Barbosa\\
+Integrante confirmado: Bernardo Nery Ferreira Cunha -- 5893\\
+Demais integrantes: a confirmar pelo grupo\\[5pt]
+Novembro de 2026
+\end{center}
+\noindent\textbf{Versão preliminar para integração.} Este relatório consolida a busca, as medições disponibilizadas pela Pessoa 2 e o módulo de frequências da Pessoa 1. A implementação da cifra, a interface final e a validação de recuperação do arquivo ainda devem ser incorporadas pela Pessoa 3. Não constitui o PDF final de entrega.
+
+\section{Objetivos e organização}
+O trabalho implementa em C dois algoritmos de casamento exato de padrões (força bruta e Knuth--Morris--Pratt, KMP) e uma cifra de deslocamento. São comparados tempos de execução, números de comparações de caracteres e posições de ocorrências. Para a cifra, a análise estatística estima a chave a partir da distribuição de caracteres. O projeto utiliza vetores de bytes, índices iniciados em zero e módulos com interfaces em cabeçalhos.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{p{.29\linewidth}p{.62\linewidth}}\toprule
+Arquivo & Responsabilidade \\\midrule
+\texttt{busca.h} & Interface dos algoritmos e contadores.\\
+\texttt{forca\_bruta.c} & Busca direta e variante instrumentada.\\
+\texttt{kmp\_referencia.c} & Busca KMP e tabela LPS; variante instrumentada.\\
+\texttt{desempenho.c} & Geração de entradas, conferência e medições.\\
+\texttt{frequencias.c/.h} & Histograma, percentuais e ranking de chaves.\\
+\texttt{main.c} & Interface de busca existente; integração da cifra pendente.\\
+\texttt{testes/teste\_pessoa1.c} & Testes de busca e análise de frequência.\\\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Casamento exato de padrões}
+Sejam $n$ e $m$ os comprimentos do texto e do padrão, respectivamente, em bytes. As funções devolvem todas as ocorrências exatas, inclusive sobrepostas, e escrevem as posições em ordem crescente. A busca distingue maiúsculas de minúsculas e não interpreta caracteres Unicode como unidades indivisíveis. Por convenção, padrões vazios ou maiores que o texto produzem zero ocorrências; a interface rejeita padrão vazio.
+
+\subsection{Força bruta clássica}
+Para cada posição $i=0,\ldots,n-m$, comparam-se os bytes do padrão da esquerda para a direita com $T[i+j]$, até a primeira divergência ou até $j=m$. Em caso de casamento, registra-se $i$. O deslocamento de uma posição é mantido inclusive após uma ocorrência. O custo no pior caso é $O((n-m+1)m)$, limitado por $O(nm)$; a memória auxiliar é $O(1)$ além da saída. A variante contada registra somente comparações de bytes e é executada fora da medição de tempo.
+
+\subsection{Knuth--Morris--Pratt (KMP)}
+A variante utiliza a tabela LPS (\textit{longest proper prefix which is also suffix}). A entrada $LPS[j]$ representa o comprimento do maior prefixo próprio de $P[0..j]$ que também é sufixo desse trecho. A construção inicia com $LPS[0]=0$ e dois índices: a posição corrente e o comprimento do prefixo. Quando há igualdade, aumenta-se o prefixo e grava-se o comprimento; em divergência, utiliza-se $LPS[prefixo-1]$ se o prefixo não for vazio, ou grava-se zero e avança-se.
+
+Na busca, $i$ é o índice do texto e $j$ é o comprimento do prefixo casado. Quando $T[i]=P[j]$, ambos avançam. Em divergência com $j>0$, faz-se $j=LPS[j-1]$, preservando $i$. Se $j=0$, avança-se $i$. Ao alcançar $j=m$, registra-se $i-m$ e retorna-se a $LPS[m-1]$, permitindo sobreposições. A informação de prefixo evita retornar no texto.
+
+\begin{center}
+\begin{tabular}{lrrrrrrr}\toprule
+Índice &0&1&2&3&4&5&6\\
+Padrão &a&b&a&b&a&c&a\\
+LPS &0&0&1&2&3&0&1\\\bottomrule
+\end{tabular}
+\end{center}
+Por exemplo, para o texto \texttt{aaaaa} e padrão \texttt{aaa}, a tabela é $[0,1,2]$ e a busca encontra as posições 0, 1 e 2. A variante instrumentada conta separadamente as comparações da LPS e da busca. O código de referência já disponível no repositório foi mantido sem alterações funcionais, para preservar as medições da Pessoa 2.
+
+A construção da LPS custa $O(m)$: cada incremento de prefixo ou recuo é amortizado pelos avanços anteriores. A busca custa $O(n)$ pelo mesmo argumento, pois o índice do texto nunca diminui. Assim, o tempo total é $O(n+m)$ e o espaço auxiliar é $O(m)$ para LPS, excluindo a saída. Ambos os algoritmos, na aplicação atual, usam vetores de posições com capacidade $n$, o que representa $O(n)$ de memória reservada adicional.
+
+\section{Metodologia experimental}
+A Pessoa 2 disponibilizou \texttt{resultados.csv}, três gráficos e o documento \texttt{docpessoa2.txt}. As medições originais foram efetuadas em 28/11/2026 no Windows 11 de 64 bits, Intel Core i5-10500H, GCC 16.2.0, otimização \texttt{-O2}, conforme o registro do colega. Foram combinados seis tamanhos de texto (10.000, 50.000, 100.000, 250.000, 500.000 e 1.000.000 bytes), três tamanhos de padrão (8, 32 e 128 bytes) e três cenários, totalizando 54 combinações:
+\begin{itemize}
+\item Aleatório: letras de a a z, semente 2026, com inserção de três ocorrências do padrão.
+\item Repetitivo: texto e padrão de letras a, com b ao final, provocando divergências tardias na força bruta.
+\item Sobrepostas: texto e padrão compostos por a, gerando $n-m+1$ ocorrências.
+\end{itemize}
+A função \texttt{medir\_tempo} usa \texttt{clock()}, calibra lotes de aproximadamente 25 ms ou mais e calcula a média por busca de três lotes. Leitura, alocação, conferência, impressão e contagem instrumentada ficam fora do intervalo medido. O pré-processamento LPS integra a medição do KMP. A ordem das medições alterna entre os algoritmos. As posições retornadas são comparadas antes da cronometragem.
+
+\subsection{Resultados e discussão}
+A Tabela~\ref{tab:tempos} apresenta os resultados originais para $n=1.000.000$, $m=128$. O KMP foi mais rápido nos 54 casos registrados nesse ambiente. Nos cenários repetitivo e de sobreposições, as razões entre os tempos foram aproximadamente 31,3 e 37,6. Os resultados dependem do hardware, do compilador e da entrada; não constituem garantia de superioridade em todas as execuções.
+\begin{table}[ht]\centering\small
+\caption{Medições originais da Pessoa 2 (Windows); tempos em ms.}\label{tab:tempos}
+\begin{tabular}{lrrrr}\toprule
+Cenário & FB & KMP & Comp. FB & Comp. KMP\\\midrule
+Aleatório & 1,8125 & 1,1563 & 1.040.458 & 1.038.773\\
+Repetitivo & 56,0000 & 1,7917 & 127.983.744 & 2.000.125\\
+Sobrepostas & 47,0000 & 1,2500 & 127.983.744 & 1.000.127\\\bottomrule
+\end{tabular}
+\end{table}
+
+As comparações do KMP incluem a LPS. Os cenários repetitivo e de sobreposições evidenciam a reutilização de prefixos. Para $m$ fixo, o crescimento de ambos pode ser aproximadamente linear em $n$; os gráficos não demonstram isoladamente crescimento quadrático. As escalas verticais dos painéis variam. Os dados e gráficos originais não foram substituídos.
+
+\section{Gráficos de desempenho}
+\begin{center}
+\includegraphics[width=\linewidth,height=.35\textheight,keepaspectratio]{aleatorio.png}\\
+\small Figura 1 -- Cenário aleatório. Fonte: gráficos da Pessoa 2.\\[9pt]
+\includegraphics[width=\linewidth,height=.35\textheight,keepaspectratio]{repetitivo.png}\\
+\small Figura 2 -- Cenário repetitivo. Fonte: gráficos da Pessoa 2.
+\end{center}
+\clearpage
+\begin{center}
+\includegraphics[width=\linewidth,height=.42\textheight,keepaspectratio]{sobrepostas.png}\\
+\small Figura 3 -- Cenário com sobreposições. Fonte: gráficos da Pessoa 2.
+\end{center}
+\section{Cifra de deslocamento: contrato proposto}
+Para bytes de 8 bits, propõe-se a transformação $C_i=(B_i+k)\bmod 256$ e a inversa $B_i=(C_i-k)\bmod 256$. A chave efetiva é o representante de 0 a 255, inclusive para inteiros negativos ou superiores a 255. A leitura e a escrita devem utilizar modo binário para preservar todos os bytes, inclusive NUL e quebras de linha. A Pessoa 3 deverá confirmar esse contrato, implementar as opções de criptografar e descriptografar, o sorteio de chave, a exibição e a gravação dos arquivos. A recuperação deve comparar comprimentos e bytes.
+
+\subsection{Histograma e percentuais}
+O módulo implementado utiliza um vetor $H[0..255]$ de contadores do tipo \texttt{size\_t}, inicializado com zero. Para cada byte cifrado $c$, incrementa-se $H[c]$. Para $n>0$, o percentual é $100H[c]/n$. Para $n=0$, todos os percentuais são zero, e nenhuma estimativa é emitida. A tabela de saída mostra os 256 valores, inclusive ausentes, com código decimal, hexadecimal, rótulo seguro, contagem e percentual. A contagem diferencia maiúsculas e minúsculas; a junção dessas classes ocorre somente na estimação estatística.
+
+\subsection{Estimativa estatística e extra: três chaves}
+Seja $p_i$ a frequência da letra $i$ na tabela do enunciado, normalizada pela soma dos 26 percentuais fornecidos. Para cada candidato $k\in[0,255]$, calcula-se, sem decifrar ou copiar o arquivo,
+\[
+q_i(k)=\frac{H[(97+i+k)\bmod256]+H[(65+i+k)\bmod256]}{n},\quad i=0,\ldots,25.
+\]
+Os códigos 97 e 65 representam a e A em ASCII. O restante é a classe de outros bytes $q_o=1-\sum_i q_i$. A distância de variação total entre a distribuição observada e a referência (cuja classe outros tem massa zero) é:
+\[
+D(k)=\frac12\left(\sum_{i=0}^{25}|q_i(k)-p_i|+q_o(k)\right).
+\]
+O escore fica entre zero e um; valores menores indicam maior aderência. A classe outros penaliza candidatos que explicam poucas letras. Os candidatos são ordenados por distância crescente e, em empate, por chave crescente. A função retorna as três melhores chaves quando chamada com capacidade três, cumprindo o extra da Pessoa 1. O escore não é uma probabilidade de acerto.
+
+O histograma custa $O(n+256)$ em tempo e $O(256)$ em espaço. O ranking percorre $K=256$ candidatos e $A=26$ letras; a avaliação custa $O(KA)$ e a ordenação tem custo dependente da implementação de \texttt{qsort} (tipicamente $O(K\log K)$). A memória do ranking é $O(K)$. Como $K$ e $A$ são constantes neste projeto, o custo total do módulo é linear no tamanho do arquivo, com espaço auxiliar constante em relação a $n$.
+
+A análise é heurística: arquivos pequenos, distribuição atípica, outros idiomas, dados binários e UTF-8 acentuado podem produzir palpites incorretos. Bytes UTF-8 são preservados pela cifra proposta, mas não são normalizados para letras sem acento. Chaves equivalentes módulo 256 não podem ser distinguidas pelo conteúdo cifrado. O programa integrado deve mostrar a chave sorteada real e a chave efetiva, quando forem distintas.
+
+\section{Validação da Pessoa 1}
+O programa \texttt{testes/teste\_pessoa1.c} utiliza um oráculo independente baseado em \texttt{memcmp} para comparar posições, valida as entradas da LPS por enumeração de prefixos e sufixos e confere as variantes instrumentadas. Os 32.193 pares de texto e padrão binários de comprimentos de 0 a 8 e de 0 a 5, respectivamente, são complementados por 2.000 casos pseudoaleatórios e dois casos repetitivos de 512 bytes. Duas verificações adicionais usam contagens calculadas manualmente. O módulo de frequências foi testado com entradas vazias, todos os bytes possíveis, empates, chaves extremas e as 256 rotações de duas amostras (uma sintética proporcional à tabela e outra textual).
+\begin{center}\small
+\begin{tabular}{lr}\toprule
+Bateria & Casos aprovados\\\midrule
+Busca e oráculo & 34.195\\
+Contagens manuais & 2\\
+Frequência e ranking & 516\\\midrule
+Total & 34.713\\\bottomrule
+\end{tabular}
+\end{center}
+A compilação local com GCC 14.2.0 em Linux, C11, \texttt{-O2 -Wall -Wextra -Wpedantic}, não apresentou avisos. A bateria também foi executada com Clang e AddressSanitizer e UndefinedBehaviorSanitizer, sem diagnóstico. Em uma nova execução no Linux, os 54 casos de desempenho reproduziram as ocorrências e as contagens originais do CSV do Windows; os tempos foram registrados separadamente. As 512 combinações de chave e amostra recuperaram a chave na primeira posição. Não se trata de uma taxa de acerto representativa de textos arbitrários. O novo módulo ainda deve ser testado no Windows e integrado à cifra real.
+
+\section{Conclusão e pendências para a versão de entrega}
+A busca e a análise de frequências foram validadas independentemente, e os resultados de desempenho ilustram as diferenças de comportamento entre força bruta e KMP. A versão definitiva deverá incorporar o módulo da Pessoa 3, registrar os testes de criptografia e recuperação byte a byte, conferir a integração e atualizar a documentação com os nomes e matrículas dos participantes, as instruções finais de execução e as diretrizes oficiais de documentação. Os gráficos e o CSV devem ser atualizados se a implementação cronometrada mudar. A entrega prevista no enunciado é o projeto completo em ZIP e a documentação em PDF, conforme o Moodle.
+
+\section*{Referências}
+\begin{itemize}
+\item BARBOSA, D. M. \textit{Trabalho Prático 3}. UFV -- Campus Florestal, 2026. Enunciado fornecido à turma.
+\item KNUTH, D. E.; MORRIS, J. H.; PRATT, V. R. Fast pattern matching in strings. \textit{SIAM Journal on Computing}, v. 6, n. 2, p. 323--350, 1977.
+\item Registro interno da Pessoa 2: \texttt{docpessoa2.txt}, \texttt{resultados.csv} e gráficos fornecidos no repositório, 28 nov. 2026.
+\end{itemize}
+\end{document}
