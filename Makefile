@@ -12,8 +12,8 @@ endif
 
 PROGRAMA = tp3$(EXE)
 TESTE = teste_pessoa1$(EXE)
-FONTES = main.c forca_bruta.c kmp_referencia.c desempenho.c frequencias.c
-CABECALHOS = busca.h desempenho.h frequencias.h
+FONTES = main.c forca_bruta.c kmp_referencia.c desempenho.c frequencias.c cifra.c
+CABECALHOS = busca.h desempenho.h frequencias.h cifra.h
 
 .PHONY: all test clean
 all: $(PROGRAMA)
