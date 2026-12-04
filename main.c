@@ -2,7 +2,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <limits.h>
+#include <time.h>
 #include "desempenho.h"
+#include "frequencias.h"
+#include "cifra.h"
 
 static int ler_linha(const char *mensagem, char *destino, int capacidade)
 {
@@ -55,6 +59,114 @@ static unsigned char *ler_arquivo(const char *nome, size_t *tamanho)
     texto[*tamanho] = '\0';
     fclose(arquivo);
     return texto;
+}
+
+static int salvar_arquivo(const char *nome, const unsigned char *dados, size_t n)
+{
+    FILE *arquivo = fopen(nome, "wb");
+    int sucesso, fechamento;
+    if (arquivo == NULL) {
+        perror(nome);
+        return 0;
+    }
+    sucesso = fwrite(dados, 1, n, arquivo) == n;
+    fechamento = fclose(arquivo) == 0;
+    sucesso = sucesso && fechamento;
+    if (!sucesso) {
+        fprintf(stderr, "Falha ao gravar o arquivo de saida.\n");
+        return 0;
+    }
+    return 1;
+}
+
+static void exibir_bytes(const unsigned char *dados, size_t n)
+{
+    size_t i;
+    printf("Resultado (%zu bytes, hexadecimal):\n", n);
+    for (i = 0; i < n; ++i) {
+        printf("%02X%s", dados[i], (i + 1) % 16 == 0 || i + 1 == n ? "\n" : " ");
+    }
+    if (n == 0)
+        printf("(arquivo vazio)\n");
+}
+
+static int cifrar_arquivo(const char *entrada, const char *saida,
+                          int chave, int aleatoria)
+{
+    size_t n, i;
+    unsigned char *original = ler_arquivo(entrada, &n);
+    unsigned char *transformado, *recuperado;
+    int sucesso = 0;
+    if (original == NULL)
+        return 0;
+    transformado = malloc(n == 0 ? 1 : n);
+    recuperado = malloc(n == 0 ? 1 : n);
+    if (transformado == NULL || recuperado == NULL) {
+        fprintf(stderr, "Memoria insuficiente.\n");
+        goto fim;
+    }
+    cifra_aplicar(original, transformado, n, chave, 0);
+    if (!salvar_arquivo(saida, transformado, n))
+        goto fim;
+    printf("Arquivo cifrado salvo em: %s\n", saida);
+    exibir_bytes(transformado, n);
+    if (aleatoria && !frequencias_exibir_analise(stdout, transformado, n, chave)) {
+        fprintf(stderr, "Falha na analise de frequencias.\n");
+        goto fim;
+    }
+    cifra_aplicar(transformado, recuperado, n, chave, 1);
+    for (i = 0; i < n && recuperado[i] == original[i]; ++i) { }
+    if (i != n) {
+        fprintf(stderr, "Falha na verificacao de recuperacao do arquivo original.\n");
+        goto fim;
+    }
+    printf("Recuperacao do arquivo original: confirmada byte a byte.\n");
+    sucesso = 1;
+fim:
+    free(original);
+    free(transformado);
+    free(recuperado);
+    return sucesso;
+}
+
+static int decifrar_arquivo(const char *entrada, const char *saida, int chave)
+{
+    size_t n;
+    unsigned char *cifrado = ler_arquivo(entrada, &n);
+    unsigned char *original;
+    int sucesso = 0;
+    if (cifrado == NULL)
+        return 0;
+    original = malloc(n == 0 ? 1 : n);
+    if (original == NULL) {
+        fprintf(stderr, "Memoria insuficiente.\n");
+        free(cifrado);
+        return 0;
+    }
+    cifra_aplicar(cifrado, original, n, chave, 1);
+    if (salvar_arquivo(saida, original, n)) {
+        printf("Arquivo decifrado salvo em: %s\n", saida);
+        exibir_bytes(original, n);
+        sucesso = 1;
+    }
+    free(cifrado);
+    free(original);
+    return sucesso;
+}
+
+static int ler_chave(int *chave)
+{
+    char entrada[64], *fim;
+    long valor;
+    if (!ler_linha("Chave inteira: ", entrada, sizeof(entrada)))
+        return 0;
+    valor = strtol(entrada, &fim, 10);
+    if (fim == entrada || *fim != '\0' || valor < INT_MIN || valor > INT_MAX) {
+        fprintf(stderr, "Chave invalida. Informe um inteiro.\n");
+        return 0;
+    }
+    *chave = (int)valor;
+    return 1;
 }
 
 static int buscar_arquivo(const char *nome, const char *padrao_digitado)
@@ -128,7 +240,8 @@ liberar:
 
 int main(int argc, char *argv[])
 {
-    char opcao[32], arquivo[4096], padrao[1024];
+    char opcao[32], arquivo[4096], padrao[1024], saida[4096];
+    int chave;
     if (argc == 4 && strcmp(argv[1], "--buscar") == 0)
         return buscar_arquivo(argv[2], argv[3]) ? EXIT_SUCCESS : EXIT_FAILURE;
     if ((argc == 2 || argc == 3) && strcmp(argv[1], "--testes") == 0)
@@ -140,7 +253,11 @@ int main(int argc, char *argv[])
     }
 
     while (1) {
-        printf("\n1 - Buscar padrao em arquivo\n2 - Executar testes e exportar CSV\n0 - Sair\n");
+        printf("\n1 - Buscar padrao em arquivo\n2 - Executar testes e exportar CSV\n"
+               "3 - Cifrar arquivo com chave informada\n"
+               "4 - Decifrar arquivo com chave informada\n"
+               "5 - Cifrar arquivo com chave aleatoria e analisar frequencias\n"
+               "0 - Sair\n");
         if (!ler_linha("Opcao: ", opcao, sizeof(opcao)))
             break;
         if (strcmp(opcao, "0") == 0)
@@ -152,6 +269,23 @@ int main(int argc, char *argv[])
             buscar_arquivo(arquivo, padrao);
         } else if (strcmp(opcao, "2") == 0) {
             executar_desempenho("resultados.csv");
+        } else if (strcmp(opcao, "3") == 0 || strcmp(opcao, "4") == 0 ||
+                   strcmp(opcao, "5") == 0) {
+            int modo = opcao[0] - '0';
+            if (!ler_linha("Arquivo de entrada: ", arquivo, sizeof(arquivo)) ||
+                !ler_linha("Arquivo de saida: ", saida, sizeof(saida)))
+                continue;
+            if (modo == 5) {
+                srand((unsigned int)time(NULL));
+                chave = rand() % 256;
+                printf("Chave aleatoria: %d\n", chave);
+                cifrar_arquivo(arquivo, saida, chave, 1);
+            } else if (ler_chave(&chave)) {
+                if (modo == 3)
+                    cifrar_arquivo(arquivo, saida, chave, 0);
+                else
+                    decifrar_arquivo(arquivo, saida, chave);
+            }
         } else {
             printf("Opcao invalida.\n");
         }
