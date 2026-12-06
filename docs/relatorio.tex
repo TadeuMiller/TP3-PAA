@@ -15,11 +15,12 @@ Ciência da Computação -- Projeto e Análise de Algoritmos\\[12pt]
 {\LARGE\bfseries Trabalho Prático 3}\\[4pt]
 {\large Casamento exato de padrões e cifra de deslocamento}\\[12pt]
 Professor: Daniel Mendes Barbosa\\
-Integrante confirmado: Bernardo Nery Ferreira Cunha -- 5893\\
-Demais integrantes: a confirmar pelo grupo\\[5pt]
-Novembro de 2026
+Integrantes: Bernardo Nery Ferreira Cunha -- 5893\\
+Daniel Melo -- 3984\\
+Tadeu Miller -- 6601\\[5pt]
+Dezembro de 2026
 \end{center}
-\noindent\textbf{Versão preliminar para integração.} Este relatório consolida a busca, as medições disponibilizadas pela Pessoa 2 e o módulo de frequências da Pessoa 1. A implementação da cifra, a interface final e a validação de recuperação do arquivo ainda devem ser incorporadas pela Pessoa 3. Não constitui o PDF final de entrega.
+\noindent Este relatório descreve a implementação disponível no projeto, os testes registrados e os resultados de desempenho fornecidos pelo grupo.
 
 \section{Objetivos e organização}
 O trabalho implementa em C dois algoritmos de casamento exato de padrões (força bruta e Knuth--Morris--Pratt, KMP) e uma cifra de deslocamento. São comparados tempos de execução, números de comparações de caracteres e posições de ocorrências. Para a cifra, a análise estatística estima a chave a partir da distribuição de caracteres. O projeto utiliza vetores de bytes, índices iniciados em zero e módulos com interfaces em cabeçalhos.
@@ -33,7 +34,8 @@ Arquivo & Responsabilidade \\\midrule
 \texttt{kmp\_referencia.c} & Busca KMP e tabela LPS; variante instrumentada.\\
 \texttt{desempenho.c} & Geração de entradas, conferência e medições.\\
 \texttt{frequencias.c/.h} & Histograma, percentuais e ranking de chaves.\\
-\texttt{main.c} & Interface de busca existente; integração da cifra pendente.\\
+\texttt{cifra.c/.h} & Cifra e decifra dos bytes do arquivo.\\
+\texttt{main.c} & Menu de busca, testes, cifra e decifra.\\
 \texttt{testes/teste\_pessoa1.c} & Testes de busca e análise de frequência.\\\bottomrule
 \end{tabular}
 \end{table}
@@ -95,8 +97,12 @@ As comparações do KMP incluem a LPS. Os cenários repetitivo e de sobreposiç�
 \includegraphics[width=\linewidth,height=.42\textheight,keepaspectratio]{sobrepostas.png}\\
 \small Figura 3 -- Cenário com sobreposições. Fonte: gráficos da Pessoa 2.
 \end{center}
-\section{Cifra de deslocamento: contrato proposto}
-Para bytes de 8 bits, propõe-se a transformação $C_i=(B_i+k)\bmod 256$ e a inversa $B_i=(C_i-k)\bmod 256$. A chave efetiva é o representante de 0 a 255, inclusive para inteiros negativos ou superiores a 255. A leitura e a escrita devem utilizar modo binário para preservar todos os bytes, inclusive NUL e quebras de linha. A Pessoa 3 deverá confirmar esse contrato, implementar as opções de criptografar e descriptografar, o sorteio de chave, a exibição e a gravação dos arquivos. A recuperação deve comparar comprimentos e bytes.
+\section{Cifra de deslocamento}
+O módulo \texttt{cifra.c} transforma cada byte de entrada pela expressão $C_i=(B_i+k)\bmod 256$. Para decifrar, aplica $B_i=(C_i-k)\bmod 256$. A função \texttt{frequencias\_normalizar\_chave} converte chaves inteiras para o intervalo de 0 a 255; assim, chaves negativas ou maiores que 255 também têm um deslocamento equivalente. A implementação exige bytes de 8 bits.
+
+No menu principal, a opção 3 cifra um arquivo com a chave informada e a opção 4 decifra um arquivo com a chave usada na cifra. A opção 5 sorteia uma chave entre 0 e 255, cifra o arquivo e executa a análise de frequências. Nas três operações, o usuário informa os caminhos de entrada e saída. A leitura e gravação são feitas em modo binário, e o arquivo resultante é apresentado no terminal em hexadecimal, sem interpretar bytes de controle como texto.
+
+Depois de cifrar, o programa aplica a operação inversa em memória e compara cada byte recuperado com o original. A mensagem de confirmação só é exibida se todos os bytes coincidirem. Essa verificação não gera um segundo arquivo de recuperação. A chave aleatória é gerada com \texttt{rand()} inicializado a partir do horário do sistema; o programa mostra a chave sorteada.
 
 \subsection{Histograma e percentuais}
 O módulo implementado utiliza um vetor $H[0..255]$ de contadores do tipo \texttt{size\_t}, inicializado com zero. Para cada byte cifrado $c$, incrementa-se $H[c]$. Para $n>0$, o percentual é $100H[c]/n$. Para $n=0$, todos os percentuais são zero, e nenhuma estimativa é emitida. A tabela de saída mostra os 256 valores, inclusive ausentes, com código decimal, hexadecimal, rótulo seguro, contagem e percentual. A contagem diferencia maiúsculas e minúsculas; a junção dessas classes ocorre somente na estimação estatística.
@@ -112,9 +118,9 @@ D(k)=\frac12\left(\sum_{i=0}^{25}|q_i(k)-p_i|+q_o(k)\right).
 \]
 O escore fica entre zero e um; valores menores indicam maior aderência. A classe outros penaliza candidatos que explicam poucas letras. Os candidatos são ordenados por distância crescente e, em empate, por chave crescente. A função retorna as três melhores chaves quando chamada com capacidade três, cumprindo o extra da Pessoa 1. O escore não é uma probabilidade de acerto.
 
-O histograma custa $O(n+256)$ em tempo e $O(256)$ em espaço. O ranking percorre $K=256$ candidatos e $A=26$ letras; a avaliação custa $O(KA)$ e a ordenação tem custo dependente da implementação de \texttt{qsort} (tipicamente $O(K\log K)$). A memória do ranking é $O(K)$. Como $K$ e $A$ são constantes neste projeto, o custo total do módulo é linear no tamanho do arquivo, com espaço auxiliar constante em relação a $n$.
+O histograma custa $O(n+256)$ em tempo e $O(256)$ em espaço. O ranking percorre $K=256$ candidatos e $A=26$ letras; a avaliação custa $O(KA)$ e a ordenação tem custo dependente da implementação de \texttt{qsort} (tipicamente $O(K\log K)$). A memória do ranking é $O(K)$. Como $K$ e $A$ são constantes neste projeto, o custo total da análise é linear no tamanho do arquivo, com espaço auxiliar constante em relação a $n$.
 
-A análise é heurística: arquivos pequenos, distribuição atípica, outros idiomas, dados binários e UTF-8 acentuado podem produzir palpites incorretos. Bytes UTF-8 são preservados pela cifra proposta, mas não são normalizados para letras sem acento. Chaves equivalentes módulo 256 não podem ser distinguidas pelo conteúdo cifrado. O programa integrado deve mostrar a chave sorteada real e a chave efetiva, quando forem distintas.
+A análise é heurística: arquivos pequenos, distribuição atípica, outros idiomas, dados binários e UTF-8 acentuado podem produzir palpites incorretos. Bytes UTF-8 são preservados pela cifra, mas não são normalizados para letras sem acento. Chaves equivalentes módulo 256 não podem ser distinguidas pelo conteúdo cifrado. A análise apresenta a chave estimada, as três primeiras posições do ranking e a chave real, incluindo seu valor efetivo. Em arquivo vazio, a tabela contém frequências zero e não há estimativa.
 
 \section{Validação da Pessoa 1}
 O programa \texttt{testes/teste\_pessoa1.c} utiliza um oráculo independente baseado em \texttt{memcmp} para comparar posições, valida as entradas da LPS por enumeração de prefixos e sufixos e confere as variantes instrumentadas. Os 32.193 pares de texto e padrão binários de comprimentos de 0 a 8 e de 0 a 5, respectivamente, são complementados por 2.000 casos pseudoaleatórios e dois casos repetitivos de 512 bytes. Duas verificações adicionais usam contagens calculadas manualmente. O módulo de frequências foi testado com entradas vazias, todos os bytes possíveis, empates, chaves extremas e as 256 rotações de duas amostras (uma sintética proporcional à tabela e outra textual).
@@ -127,10 +133,11 @@ Frequência e ranking & 516\\\midrule
 Total & 34.713\\\bottomrule
 \end{tabular}
 \end{center}
-A compilação local com GCC 14.2.0 em Linux, C11, \texttt{-O2 -Wall -Wextra -Wpedantic}, não apresentou avisos. A bateria também foi executada com Clang e AddressSanitizer e UndefinedBehaviorSanitizer, sem diagnóstico. Em uma nova execução no Linux, os 54 casos de desempenho reproduziram as ocorrências e as contagens originais do CSV do Windows; os tempos foram registrados separadamente. As 512 combinações de chave e amostra recuperaram a chave na primeira posição. Não se trata de uma taxa de acerto representativa de textos arbitrários. O novo módulo ainda deve ser testado no Windows e integrado à cifra real.
+A compilação local com GCC 14.2.0 em Linux, C11, \texttt{-O2 -Wall -Wextra -Wpedantic}, não apresentou avisos. A bateria também foi executada com Clang e AddressSanitizer e UndefinedBehaviorSanitizer, sem diagnóstico. Em uma nova execução no Linux, os 54 casos de desempenho reproduziram as ocorrências e as contagens originais do CSV do Windows; os tempos foram registrados separadamente. As 512 combinações de chave e amostra recuperaram a chave na primeira posição. Não se trata de uma taxa de acerto representativa de textos arbitrários. Para a cifra, o próprio fluxo de cifragem verifica a recuperação byte a byte; não há no projeto um resultado de bateria independente de testes da cifra.
 
-\section{Conclusão e pendências para a versão de entrega}
-A busca e a análise de frequências foram validadas independentemente, e os resultados de desempenho ilustram as diferenças de comportamento entre força bruta e KMP. A versão definitiva deverá incorporar o módulo da Pessoa 3, registrar os testes de criptografia e recuperação byte a byte, conferir a integração e atualizar a documentação com os nomes e matrículas dos participantes, as instruções finais de execução e as diretrizes oficiais de documentação. Os gráficos e o CSV devem ser atualizados se a implementação cronometrada mudar. A entrega prevista no enunciado é o projeto completo em ZIP e a documentação em PDF, conforme o Moodle.
+\clearpage
+\section{Conclusão e execução}
+O projeto reúne busca por força bruta e KMP, medição de desempenho, cifra de deslocamento e análise de frequências. As medições mostram, nos casos fornecidos, a redução de comparações obtida pelo KMP em entradas repetitivas e com sobreposições. Para compilar, execute \texttt{make} na raiz do projeto; para abrir o menu, execute \texttt{./tp3} (no Windows, \texttt{tp3.exe}). A opção 1 solicita o arquivo e o padrão e exibe as posições encontradas e as medições. A opção 2 executa os testes de desempenho e grava \texttt{resultados.csv}. As opções 3, 4 e 5 realizam as operações de cifra descritas neste relatório; a opção 0 encerra o programa. A busca também pode ser chamada por \texttt{tp3 --buscar arquivo padrão}, e os testes por \texttt{tp3 --testes [arquivo.csv]}. A documentação deve ser entregue junto com o projeto completo em ZIP, conforme o enunciado. Antes de enviar, preencher na capa os nomes e matrículas de todos os participantes.
 
 \section*{Referências}
 \begin{itemize}
